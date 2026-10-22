@@ -23,6 +23,7 @@ st.set_page_config(
  #   st.error("MalwareBazaar API key is not available.")
 #st.subheader("Live MalwareBazaar Data")
 malware_url = "https://mb-api.abuse.ch/api/v1/"
+
 haus_url = "https://urlhaus.abuse.ch/downloads/csv_recent/"
 
 headers = {
@@ -43,7 +44,29 @@ data_malware = result_malware.get("data", [])
 df_malware = pd.DataFrame(data_malware)
     
 #haus
-response_haus = requests.get(haus_url, headers=headers, timeout=30)
+
+#haus
+@st.cache_data(ttl=3600)
+def fetch_urlhaus():
+    url_haus = (
+        "https://urlhaus-api.abuse.ch/v2/files/exports/"
+        + st.secrets["MALWAREBAZAAR_AUTH_KEY"]
+        + "/recent.csv"
+    )
+
+    response = requests.get(url_haus, timeout=30)
+    response.raise_for_status()
+
+    df = pd.read_csv(
+        StringIO(response.text),
+        comment="#",
+        header=None
+    )
+
+    return df
+
+df_haus = fetch_urlhaus()
+
 
 #haus checking
 #st.write("HTTP status:", response.status_code)
@@ -52,7 +75,6 @@ response_haus = requests.get(haus_url, headers=headers, timeout=30)
 #st.write("Response preview", response_haus.text[:500])
 
 #Haus data in txt not json
-df_haus = pd.read_csv(StringIO(response_haus.text), comment="#", header=None)
 
 df_haus.columns = [
     "id",
